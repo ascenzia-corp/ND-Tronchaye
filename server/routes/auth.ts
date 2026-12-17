@@ -1,30 +1,41 @@
 import { Router } from 'express';
 import bcrypt from 'bcryptjs';
-import { getDb } from '../db/schema.js';
+import { queryOne } from '../db/pool.js';
+import { asyncHandler } from '../lib/async.js';
 
 const router = Router();
 
-router.post('/login', (req, res) => {
-  const { email, password } = req.body;
+router.post(
+  '/login',
+  asyncHandler(async (req, res) => {
+    const { email, password } = req.body;
 
-  if (!email || !password) {
-    res.status(400).json({ error: 'Email et mot de passe requis' });
-    return;
-  }
+    if (!email || !password) {
+      res.status(400).json({ error: 'Email et mot de passe requis' });
+      return;
+    }
 
-  const db = getDb();
-  const user = db.prepare('SELECT * FROM users WHERE lower(email) = ?').get(String(email).trim().toLowerCase()) as
-    | { id: number; email: string; name: string; passwordHash: string; role: string }
-    | undefined;
+    const user = await queryOne<{ id: number; email: string; name: string; passwordHash: string; role: string }>(
+      'SELECT * FROM users WHERE lower(email) = $1',
+      [String(email).trim().toLowerCase()]
+    );
 
-  if (!user || !bcrypt.compareSync(password, user.passwordHash)) {
-    res.status(401).json({ error: 'Identifiants invalides' });
-    return;
-  }
+    if (!user || !(await bcrypt.compare(String(password), user.passwordHash))) {
+      res.status(401).json({ error: 'Identifiants invalides' });
+      return;
+    }
 
-  req.session.userId = user.id;
-  res.json({ id: user.id, email: user.email, name: user.name, role: user.role });
-});
+    // Nouvel identifiant de session à la connexion (évite la fixation de session)
+    req.session.regenerate((err) => {
+      if (err) {
+        res.status(500).json({ error: 'Erreur de session' });
+        return;
+      }
+      req.session.userId = user.id;
+      res.json({ id: user.id, email: user.email, name: user.name, role: user.role });
+    });
+  })
+);
 
 router.post('/logout', (req, res) => {
   req.session.destroy((err) => {

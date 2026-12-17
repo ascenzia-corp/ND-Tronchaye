@@ -1,4 +1,4 @@
-import { getDb } from './schema.js';
+import { query, queryOne } from './pool.js';
 import bcrypt from 'bcryptjs';
 
 const seedEvents = [
@@ -54,38 +54,27 @@ const seedPhotos = [
   { url: '/images/Sanctuaire.webp', alt: 'Le sanctuaire vu depuis la place', order: 11 },
 ];
 
-export function seed(): void {
-  const db = getDb();
-
-  const eventCount = (db.prepare('SELECT COUNT(*) as count FROM events').get() as { count: number }).count;
+export async function seed(): Promise<void> {
+  const eventCount = (await queryOne<{ count: number }>('SELECT COUNT(*)::int AS count FROM events'))!.count;
   if (eventCount === 0) {
-    const insertEvent = db.prepare(
-      'INSERT INTO events (title, date, time, location, description, isSpecial) VALUES (?, ?, ?, ?, ?, ?)'
-    );
-    const insertManyEvents = db.transaction(() => {
-      for (const e of seedEvents) {
-        insertEvent.run(e.title, e.date, e.time, e.location, e.description, e.isSpecial ? 1 : 0);
-      }
-    });
-    insertManyEvents();
+    for (const e of seedEvents) {
+      await query(
+        'INSERT INTO events (title, date, time, location, description, "isSpecial") VALUES ($1, $2, $3, $4, $5, $6)',
+        [e.title, e.date, e.time, e.location, e.description, e.isSpecial]
+      );
+    }
     console.log(`Seeded ${seedEvents.length} events`);
   }
 
-  const photoCount = (db.prepare('SELECT COUNT(*) as count FROM photos').get() as { count: number }).count;
+  const photoCount = (await queryOne<{ count: number }>('SELECT COUNT(*)::int AS count FROM photos'))!.count;
   if (photoCount === 0) {
-    const insertPhoto = db.prepare(
-      'INSERT INTO photos (url, alt, "order") VALUES (?, ?, ?)'
-    );
-    const insertManyPhotos = db.transaction(() => {
-      for (const p of seedPhotos) {
-        insertPhoto.run(p.url, p.alt, p.order);
-      }
-    });
-    insertManyPhotos();
+    for (const p of seedPhotos) {
+      await query('INSERT INTO photos (url, alt, "order") VALUES ($1, $2, $3)', [p.url, p.alt, p.order]);
+    }
     console.log(`Seeded ${seedPhotos.length} photos`);
   }
 
-  syncAdmin(db);
+  await syncAdmin();
 }
 
 const DEFAULT_ADMIN_EMAIL = 'admin@nd-tronchaye.fr';
@@ -99,7 +88,7 @@ const LEGACY_DEFAULT_PASSWORD = 'admin123';
  * À chaque démarrage, le hash est réappliqué (rotation possible) et tout compte
  * qui accepte encore l'ancien mot de passe par défaut est supprimé.
  */
-function syncAdmin(db: ReturnType<typeof getDb>): void {
+async function syncAdmin(): Promise<void> {
   const passwordHash = process.env.ADMIN_PASSWORD_HASH?.trim();
   const email = (process.env.ADMIN_EMAIL?.trim() || DEFAULT_ADMIN_EMAIL).toLowerCase();
 
@@ -115,14 +104,12 @@ function syncAdmin(db: ReturnType<typeof getDb>): void {
     throw new Error('ADMIN_PASSWORD_HASH correspond à l\'ancien mot de passe par défaut : choisissez-en un autre.');
   }
 
-  const users = db.prepare('SELECT id, email, passwordHash FROM users').all() as {
-    id: number;
-    email: string;
-    passwordHash: string;
-  }[];
+  const users = await query<{ id: number; email: string; passwordHash: string }>(
+    'SELECT id, email, "passwordHash" FROM users'
+  );
   for (const u of users) {
     if (u.email.toLowerCase() !== email && bcrypt.compareSync(LEGACY_DEFAULT_PASSWORD, u.passwordHash)) {
-      db.prepare('DELETE FROM users WHERE id = ?').run(u.id);
+      await query('DELETE FROM users WHERE id = $1', [u.id]);
       console.warn(`[seed] Compte ${u.email} supprimé : il utilisait l'ancien mot de passe par défaut.`);
     }
   }
@@ -130,22 +117,16 @@ function syncAdmin(db: ReturnType<typeof getDb>): void {
   const existing = users.find((u) => u.email.toLowerCase() === email);
   if (existing) {
     if (existing.passwordHash !== passwordHash) {
-      db.prepare('UPDATE users SET passwordHash = ? WHERE id = ?').run(passwordHash, existing.id);
+      await query('UPDATE users SET "passwordHash" = $1 WHERE id = $2', [passwordHash, existing.id]);
       console.log(`[seed] Mot de passe admin mis à jour pour ${email}`);
     }
   } else {
-    db.prepare('INSERT INTO users (email, name, passwordHash, role) VALUES (?, ?, ?, ?)').run(
+    await query('INSERT INTO users (email, name, "passwordHash", role) VALUES ($1, $2, $3, $4)', [
       email,
       'Administrateur',
       passwordHash,
-      'admin'
-    );
+      'admin',
+    ]);
     console.log(`[seed] Compte admin créé : ${email}`);
   }
-}
-
-// Allow running directly
-if (process.argv[1]?.endsWith('seed.ts') || process.argv[1]?.endsWith('seed.js')) {
-  seed();
-  console.log('Seed completed.');
 }

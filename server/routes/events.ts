@@ -1,114 +1,119 @@
 import { Router } from 'express';
-import { getDb } from '../db/schema.js';
+import { query, queryOne } from '../db/pool.js';
 import { requireAuth } from '../middleware/auth.js';
+import { asyncHandler } from '../lib/async.js';
 
 const router = Router();
 
+// Date du jour en heure de Paris (le serveur tourne en UTC)
+const TODAY_PARIS = "to_char(now() AT TIME ZONE 'Europe/Paris', 'YYYY-MM-DD')";
+
 // Public: list upcoming events
-router.get('/', (_req, res) => {
-  const db = getDb();
-  const events = db
-    .prepare("SELECT * FROM events WHERE date >= date('now') ORDER BY date ASC")
-    .all()
-    .map(mapEvent);
-  res.json(events);
-});
+router.get(
+  '/',
+  asyncHandler(async (_req, res) => {
+    res.json(await query(`SELECT * FROM events WHERE date >= ${TODAY_PARIS} ORDER BY date ASC`));
+  })
+);
 
 // Admin: list all events (including past)
-router.get('/admin/all', requireAuth, (_req, res) => {
-  const db = getDb();
-  const rows = db
-    .prepare('SELECT * FROM events ORDER BY date ASC')
-    .all() as Record<string, unknown>[];
-  const events = rows.map(mapEvent);
-  res.json(events);
-});
+router.get(
+  '/admin/all',
+  requireAuth,
+  asyncHandler(async (_req, res) => {
+    res.json(await query('SELECT * FROM events ORDER BY date ASC'));
+  })
+);
 
 // Public: list special events
-router.get('/special/all', (_req, res) => {
-  const db = getDb();
-  const events = db
-    .prepare('SELECT * FROM events WHERE isSpecial = 1 ORDER BY date ASC')
-    .all()
-    .map(mapEvent);
-  res.json(events);
-});
+router.get(
+  '/special/all',
+  asyncHandler(async (_req, res) => {
+    res.json(await query('SELECT * FROM events WHERE "isSpecial" = TRUE ORDER BY date ASC'));
+  })
+);
 
 // Public: get event by id
-router.get('/:id', (req, res) => {
-  const db = getDb();
-  const event = db.prepare('SELECT * FROM events WHERE id = ?').get(req.params.id);
-  if (!event) {
-    res.status(404).json({ error: 'Événement non trouvé' });
-    return;
-  }
-  res.json(mapEvent(event as Record<string, unknown>));
-});
+router.get(
+  '/:id',
+  asyncHandler(async (req, res) => {
+    const id = Number(req.params.id);
+    const event = Number.isInteger(id) ? await queryOne('SELECT * FROM events WHERE id = $1', [id]) : undefined;
+    if (!event) {
+      res.status(404).json({ error: 'Événement non trouvé' });
+      return;
+    }
+    res.json(event);
+  })
+);
 
 // Admin: create event
-router.post('/', requireAuth, (req, res) => {
-  const { title, date, time, location, description, isSpecial, imageUrl, eventType } = req.body;
-  if (!title || !date || !time || !location || !description) {
-    res.status(400).json({ error: 'Champs requis manquants' });
-    return;
-  }
-  const db = getDb();
-  const result = db
-    .prepare(
-      'INSERT INTO events (title, date, time, location, description, isSpecial, imageUrl, eventType) VALUES (?, ?, ?, ?, ?, ?, ?, ?)'
-    )
-    .run(title, date, time, location, description, isSpecial ? 1 : 0, imageUrl || null, eventType || 'regular');
-
-  const event = db.prepare('SELECT * FROM events WHERE id = ?').get(result.lastInsertRowid);
-  res.status(201).json(mapEvent(event as Record<string, unknown>));
-});
+router.post(
+  '/',
+  requireAuth,
+  asyncHandler(async (req, res) => {
+    const { title, date, time, location, description, isSpecial, imageUrl, eventType } = req.body;
+    if (!title || !date || !time || !location || !description) {
+      res.status(400).json({ error: 'Champs requis manquants' });
+      return;
+    }
+    const event = await queryOne(
+      `INSERT INTO events (title, date, time, location, description, "isSpecial", "imageUrl", "eventType")
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING *`,
+      [title, date, time, location, description, Boolean(isSpecial), imageUrl || null, eventType || 'regular']
+    );
+    res.status(201).json(event);
+  })
+);
 
 // Admin: update event
-router.put('/:id', requireAuth, (req, res) => {
-  const { title, date, time, location, description, isSpecial, imageUrl } = req.body;
-  const db = getDb();
+router.put(
+  '/:id',
+  requireAuth,
+  asyncHandler(async (req, res) => {
+    const id = Number(req.params.id);
+    const existing = Number.isInteger(id)
+      ? await queryOne<Record<string, unknown>>('SELECT * FROM events WHERE id = $1', [id])
+      : undefined;
+    if (!existing) {
+      res.status(404).json({ error: 'Événement non trouvé' });
+      return;
+    }
 
-  const existing = db.prepare('SELECT * FROM events WHERE id = ?').get(req.params.id);
-  if (!existing) {
-    res.status(404).json({ error: 'Événement non trouvé' });
-    return;
-  }
-
-  const { eventType } = req.body;
-  db.prepare(
-    `UPDATE events SET title = ?, date = ?, time = ?, location = ?, description = ?, isSpecial = ?, imageUrl = ?, eventType = ?, updatedAt = datetime('now') WHERE id = ?`
-  ).run(
-    title ?? (existing as Record<string, unknown>).title,
-    date ?? (existing as Record<string, unknown>).date,
-    time ?? (existing as Record<string, unknown>).time,
-    location ?? (existing as Record<string, unknown>).location,
-    description ?? (existing as Record<string, unknown>).description,
-    isSpecial !== undefined ? (isSpecial ? 1 : 0) : (existing as Record<string, unknown>).isSpecial,
-    imageUrl !== undefined ? imageUrl : (existing as Record<string, unknown>).imageUrl,
-    eventType ?? (existing as Record<string, unknown>).eventType ?? 'regular',
-    req.params.id
-  );
-
-  const updated = db.prepare('SELECT * FROM events WHERE id = ?').get(req.params.id);
-  res.json(mapEvent(updated as Record<string, unknown>));
-});
+    const { title, date, time, location, description, isSpecial, imageUrl, eventType } = req.body;
+    const updated = await queryOne(
+      `UPDATE events SET title = $1, date = $2, time = $3, location = $4, description = $5,
+         "isSpecial" = $6, "imageUrl" = $7, "eventType" = $8, "updatedAt" = now()
+       WHERE id = $9 RETURNING *`,
+      [
+        title ?? existing.title,
+        date ?? existing.date,
+        time ?? existing.time,
+        location ?? existing.location,
+        description ?? existing.description,
+        isSpecial !== undefined ? Boolean(isSpecial) : existing.isSpecial,
+        imageUrl !== undefined ? imageUrl : existing.imageUrl,
+        eventType ?? existing.eventType ?? 'regular',
+        id,
+      ]
+    );
+    res.json(updated);
+  })
+);
 
 // Admin: delete event
-router.delete('/:id', requireAuth, (req, res) => {
-  const db = getDb();
-  const result = db.prepare('DELETE FROM events WHERE id = ?').run(req.params.id);
-  if (result.changes === 0) {
-    res.status(404).json({ error: 'Événement non trouvé' });
-    return;
-  }
-  res.json({ message: 'Événement supprimé' });
-});
-
-function mapEvent(row: Record<string, unknown>) {
-  return {
-    ...row,
-    isSpecial: Boolean(row.isSpecial),
-  };
-}
+router.delete(
+  '/:id',
+  requireAuth,
+  asyncHandler(async (req, res) => {
+    const id = Number(req.params.id);
+    const deleted = Number.isInteger(id) ? await query('DELETE FROM events WHERE id = $1 RETURNING id', [id]) : [];
+    if (deleted.length === 0) {
+      res.status(404).json({ error: 'Événement non trouvé' });
+      return;
+    }
+    res.json({ message: 'Événement supprimé' });
+  })
+);
 
 export default router;

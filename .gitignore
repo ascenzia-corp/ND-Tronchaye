@@ -7,4 +7,3 @@ server/db/database.sqlite-wal
 .env
 *.log
 .DS_Store
-server/db/uploads/

@@ -1,3 +1,4 @@
+import { upload } from '@vercel/blob/client';
 import type { Event, Photo, User, ContactMessage } from '@/types';
 
 // En dev : '/api' (proxy Vite). En prod : URL Railway (ex: https://xxx.railway.app/api)
@@ -58,17 +59,31 @@ export async function getPhotos(): Promise<Photo[]> {
   return fetchJSON<Photo[]>('/photos');
 }
 
+// Envoi direct du fichier vers Vercel Blob (le serveur ne fait que délivrer un jeton),
+// puis enregistrement de la photo en base.
 export async function uploadPhoto(formData: FormData): Promise<Photo> {
-  const res = await fetch(`${API_BASE}/photos`, {
-    method: 'POST',
-    credentials: 'include',
-    body: formData,
-  });
-  if (!res.ok) {
-    const error = await res.json().catch(() => ({ error: 'Erreur upload' }));
-    throw new Error(error.error || `Erreur ${res.status}`);
+  const file = formData.get('photo');
+  if (!(file instanceof File)) {
+    throw new Error('Aucun fichier sélectionné');
   }
-  return res.json();
+  if (file.size > 10 * 1024 * 1024) {
+    throw new Error('Fichier trop lourd (10 Mo maximum)');
+  }
+
+  const safeName = file.name.normalize('NFD').replace(/[^\w.-]+/g, '-').toLowerCase();
+  const blob = await upload(`photos/${safeName}`, file, {
+    access: 'public',
+    handleUploadUrl: `${API_BASE}/photos/upload`,
+  });
+
+  return fetchJSON<Photo>('/photos', {
+    method: 'POST',
+    body: JSON.stringify({
+      url: blob.url,
+      alt: formData.get('alt') || '',
+      caption: formData.get('caption') || null,
+    }),
+  });
 }
 
 export async function deletePhoto(id: number): Promise<void> {
