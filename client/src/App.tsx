@@ -3,6 +3,7 @@ import { Routes, Route, useLocation } from 'react-router-dom';
 import { Toaster } from 'sonner';
 import Header from '@/components/Header';
 import Footer from '@/components/Footer';
+import { getNoelSchedule } from '@/lib/noel';
 
 // Eager load homepage
 import Index from '@/pages/Index';
@@ -47,10 +48,13 @@ function PageLoader() {
 }
 
 function PublicLayout({ children }: { children: React.ReactNode }) {
+  const { pathname } = useLocation();
+  // Le bandeau de Noël ajoute 36px au menu fixe : on décale le contenu des pages intérieures.
+  const noelOffset = getNoelSchedule().active && pathname !== '/';
   return (
     <>
       <Header />
-      <main>{children}</main>
+      <main className={noelOffset ? 'pt-9' : undefined}>{children}</main>
       <Footer />
     </>
   );
