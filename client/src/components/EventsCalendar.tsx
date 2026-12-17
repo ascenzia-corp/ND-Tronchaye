@@ -1,23 +1,13 @@
-import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { Calendar, ArrowRight } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import EventCard, { EventCardSkeleton } from '@/components/EventCard';
-import { getEvents } from '@/lib/api';
+import EventCard from '@/components/EventCard';
+import { getUpcomingEvents } from '@/lib/content';
 import { useScrollAnimation } from '@/hooks/useScrollAnimation';
-import type { Event } from '@/types';
 
 export default function EventsCalendar() {
-  const [events, setEvents] = useState<Event[]>([]);
-  const [loading, setLoading] = useState(true);
+  const events = getUpcomingEvents().slice(0, 3);
   const ref = useScrollAnimation();
-
-  useEffect(() => {
-    getEvents()
-      .then((data) => setEvents(data.slice(0, 3)))
-      .catch(console.error)
-      .finally(() => setLoading(false));
-  }, []);
 
   return (
     <section id="evenements" className="py-20 md:py-28" style={{ backgroundColor: 'hsl(var(--stone))' }}>
@@ -32,13 +22,7 @@ export default function EventsCalendar() {
           </p>
         </div>
 
-        {loading ? (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 max-w-6xl mx-auto">
-            {[1, 2, 3].map((i) => (
-              <EventCardSkeleton key={i} />
-            ))}
-          </div>
-        ) : events.length === 0 ? (
+        {events.length === 0 ? (
           <div className="text-center text-muted-foreground py-8">
             Aucun événement à venir pour le moment.
           </div>

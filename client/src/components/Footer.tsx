@@ -72,7 +72,7 @@ export default function Footer() {
         <div className="mt-10 pt-8 border-t border-primary-foreground/10">
           <div className="flex flex-col sm:flex-row justify-between items-center gap-2">
             <p className="text-xs text-primary-foreground/60">
-              &copy; 2025 Sanctuaire Notre-Dame de la Tronchaye — Rochefort-en-Terre
+              &copy; {new Date().getFullYear()} Sanctuaire Notre-Dame de la Tronchaye — Rochefort-en-Terre
             </p>
             <p className="text-xs text-primary-foreground/60">
               Diocèse de Vannes

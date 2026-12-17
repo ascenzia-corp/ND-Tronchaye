@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "vite build",
+    "build": "node scripts/verifier-contenu.mjs && tsc --noEmit && vite build",
     "preview": "vite preview"
   },
   "dependencies": {

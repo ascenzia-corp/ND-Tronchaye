@@ -1,9 +1,9 @@
 import { useState, useEffect } from 'react';
 import { Calendar } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import EventCard, { EventCardSkeleton } from '@/components/EventCard';
-import { getEvents } from '@/lib/api';
-import type { Event, EventType } from '@/types';
+import EventCard from '@/components/EventCard';
+import { getUpcomingEvents, getPastEvents } from '@/lib/content';
+import type { EventType } from '@/types';
 
 const filterTabs: { label: string; value: EventType | 'all' }[] = [
   { label: 'Tous', value: 'all' },
@@ -14,31 +14,14 @@ const filterTabs: { label: string; value: EventType | 'all' }[] = [
 ];
 
 export default function Evenements() {
-  const [events, setEvents] = useState<Event[]>([]);
-  const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState<EventType | 'all'>('all');
 
   useEffect(() => {
     document.title = 'Événements | Sanctuaire Notre Dame de la Tronchaye';
   }, []);
 
-  useEffect(() => {
-    getEvents()
-      .then(setEvents)
-      .catch(console.error)
-      .finally(() => setLoading(false));
-  }, []);
-
-  const now = new Date();
-  const upcomingEvents = events
-    .filter((e) => new Date(e.date) >= new Date(now.toDateString()))
-    .filter((e) => filter === 'all' || e.eventType === filter)
-    .sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
-
-  const pastEvents = events
-    .filter((e) => new Date(e.date) < new Date(now.toDateString()))
-    .filter((e) => filter === 'all' || e.eventType === filter)
-    .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
+  const upcomingEvents = getUpcomingEvents().filter((e) => filter === 'all' || e.eventType === filter);
+  const pastEvents = getPastEvents().filter((e) => filter === 'all' || e.eventType === filter);
 
   return (
     <div className="pt-20 md:pt-24">
@@ -69,13 +52,7 @@ export default function Evenements() {
         </div>
 
         {/* Events */}
-        {loading ? (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {[1, 2, 3, 4, 5, 6].map((i) => (
-              <EventCardSkeleton key={i} />
-            ))}
-          </div>
-        ) : (
+        {(
           <>
             {/* Upcoming */}
             {upcomingEvents.length > 0 && (

@@ -1,41 +1,23 @@
-import { useState, useEffect } from 'react';
+import { useEffect } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { Calendar, Clock, MapPin, ArrowLeft, Star } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { getEvent } from '@/lib/api';
+import { getEventById } from '@/lib/content';
 import { formatDate } from '@/lib/utils';
-import type { Event } from '@/types';
 
 export default function EventDetail() {
   const { eventId } = useParams<{ eventId: string }>();
-  const [event, setEvent] = useState<Event | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const event = eventId ? getEventById(eventId) : undefined;
 
   useEffect(() => {
-    if (!eventId) return;
-    getEvent(Number(eventId))
-      .then((data) => {
-        setEvent(data);
-        document.title = `${data.title} | Sanctuaire Notre Dame de la Tronchaye`;
-      })
-      .catch(() => setError('Événement non trouvé'))
-      .finally(() => setLoading(false));
-  }, [eventId]);
+    if (event) document.title = `${event.title} | Sanctuaire Notre Dame de la Tronchaye`;
+  }, [event]);
 
-  if (loading) {
-    return (
-      <div className="min-h-screen pt-24 flex items-center justify-center">
-        <p className="text-muted-foreground">Chargement...</p>
-      </div>
-    );
-  }
-
-  if (error || !event) {
+  if (!event) {
     return (
       <div className="min-h-screen pt-24 flex flex-col items-center justify-center gap-4">
-        <p className="text-muted-foreground">{error || 'Événement non trouvé'}</p>
+        <p className="text-muted-foreground">Événement non trouvé</p>
         <Button asChild variant="outline">
           <Link to="/">Retour à l'accueil</Link>
         </Button>
@@ -47,7 +29,7 @@ export default function EventDetail() {
     <div className="min-h-screen pt-20 md:pt-24">
       <div className="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
         <Button asChild variant="ghost" className="mb-6 -ml-2">
-          <Link to="/#evenements">
+          <Link to="/evenements">
             <ArrowLeft className="h-4 w-4 mr-2" />
             Retour aux événements
           </Link>

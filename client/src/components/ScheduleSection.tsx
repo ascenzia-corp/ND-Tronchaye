@@ -1,9 +1,7 @@
-import { useState, useEffect } from 'react';
 import { Church, HandHelping, Calendar } from 'lucide-react';
-import { getSpecialEvents } from '@/lib/api';
+import { getUpcomingSpecialEvents } from '@/lib/content';
 import { formatDate } from '@/lib/utils';
 import { useScrollAnimation } from '@/hooks/useScrollAnimation';
-import type { Event } from '@/types';
 import NoelSchedule from '@/components/NoelSchedule';
 
 const massSchedule = [
@@ -16,16 +14,8 @@ const massSchedule = [
 ];
 
 export default function ScheduleSection() {
-  const [specialEvents, setSpecialEvents] = useState<Event[]>([]);
-  const [loading, setLoading] = useState(true);
+  const specialEvents = getUpcomingSpecialEvents();
   const ref = useScrollAnimation();
-
-  useEffect(() => {
-    getSpecialEvents()
-      .then(setSpecialEvents)
-      .catch(console.error)
-      .finally(() => setLoading(false));
-  }, []);
 
   return (
     <section id="horaires" className="py-20 md:py-28" style={{ backgroundColor: 'hsl(var(--stone))' }}>
@@ -109,17 +99,7 @@ export default function ScheduleSection() {
             <h3 className="font-serif text-lg font-semibold">Événements spéciaux</h3>
           </div>
           <div className="p-6">
-            {loading ? (
-              <div className="space-y-3">
-                {[1, 2, 3].map((i) => (
-                  <div key={i} className="flex gap-4 animate-pulse">
-                    <div className="h-4 bg-muted rounded w-24" />
-                    <div className="h-4 bg-muted rounded flex-1" />
-                    <div className="h-4 bg-muted rounded w-16" />
-                  </div>
-                ))}
-              </div>
-            ) : specialEvents.length === 0 ? (
+            {specialEvents.length === 0 ? (
               <p className="text-muted-foreground text-sm text-center py-4">
                 Aucun événement spécial programmé pour le moment.
               </p>

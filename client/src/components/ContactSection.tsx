@@ -6,7 +6,7 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Button } from '@/components/ui/button';
 import { toast } from 'sonner';
-import { sendContactMessage } from '@/lib/api';
+import { sendContactMessage } from '@/lib/contact';
 import { useScrollAnimation } from '@/hooks/useScrollAnimation';
 
 const subjects = [
