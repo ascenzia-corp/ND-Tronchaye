@@ -18,5 +18,6 @@ Placez les fichiers suivants dans ce répertoire :
 ## Fichiers à placer à la racine de `client/public/`
 
 - `LogoNdT.png` — Logo du sanctuaire (header)
-- `og-image.png` — Image Open Graph (partage réseaux sociaux)
-- `favicon.ico` — Favicon du site
+- `og-image.png` — Image Open Graph 1200x630 (partage réseaux sociaux)
+- `favicon.ico` — Favicon du site (16, 32, 48 px)
+- `apple-touch-icon.png` — Icône iOS 180x180
