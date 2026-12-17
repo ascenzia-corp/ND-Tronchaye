@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { ArrowDown } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import NoelHeroCard from '@/components/NoelHeroCard';
 
 export default function Hero() {
   const bgRef = useRef<HTMLDivElement>(null);
@@ -38,7 +39,7 @@ export default function Hero() {
       <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-primary/50 to-primary/30" />
 
       {/* Content with entrance animation */}
-      <div className="relative z-10 text-center px-4 max-w-3xl mx-auto">
+      <div className="relative z-10 text-center px-4 pt-24 md:pt-28 max-w-3xl mx-auto">
         <div
           className="transition-all duration-1000 ease-out"
           style={{
@@ -68,6 +69,8 @@ export default function Hero() {
           <p className="text-lg md:text-xl text-white/90 mb-8 max-w-2xl mx-auto font-sans">
             Un lieu de recueillement, de prière et de paix au c&oelig;ur du village médiéval de Rochefort-en-Terre.
           </p>
+
+          <NoelHeroCard />
 
           <div className="flex flex-col sm:flex-row gap-4 justify-center">
             <Button

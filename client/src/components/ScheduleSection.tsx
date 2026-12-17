@@ -4,6 +4,7 @@ import { getSpecialEvents } from '@/lib/api';
 import { formatDate } from '@/lib/utils';
 import { useScrollAnimation } from '@/hooks/useScrollAnimation';
 import type { Event } from '@/types';
+import NoelSchedule from '@/components/NoelSchedule';
 
 const massSchedule = [
   { day: 'Dimanche', time: '11h00' },
@@ -37,6 +38,8 @@ export default function ScheduleSection() {
             Le sanctuaire célèbre la Sainte Messe plusieurs fois par semaine. Tous sont les bienvenus.
           </p>
         </div>
+
+        <NoelSchedule />
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6 max-w-5xl mx-auto mb-8">
           {/* Left: Regular masses */}
