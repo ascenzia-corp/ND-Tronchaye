@@ -10,12 +10,19 @@ import eventsRoutes from './routes/events.js';
 import photosRoutes from './routes/photos.js';
 import contactRoutes from './routes/contact.js';
 import { requireAuth } from './middleware/auth.js';
+import { UPLOAD_DIR } from './lib/storage.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PORT = process.env.PORT || 3000;
 const isProduction = process.env.NODE_ENV === 'production';
 
 const FRONTEND_URL = process.env.FRONTEND_URL; // ex: https://nd-tronchaye.vercel.app
+
+const SESSION_SECRET = process.env.SESSION_SECRET;
+if (isProduction && !SESSION_SECRET) {
+  console.error('[config] SESSION_SECRET manquant : démarrage refusé en production.');
+  process.exit(1);
+}
 
 const app = express();
 
@@ -34,7 +41,7 @@ app.use(
 app.use(express.json());
 app.use(
   session({
-    secret: process.env.SESSION_SECRET || 'nd-tronchaye-dev-secret-change-me',
+    secret: SESSION_SECRET || 'nd-tronchaye-dev-secret-change-me',
     resave: false,
     saveUninitialized: false,
     cookie: {
@@ -48,7 +55,16 @@ app.use(
 
 // Initialize DB and seed
 getDb();
-seed();
+try {
+  seed();
+} catch (err) {
+  console.error(`[seed] ${(err as Error).message}`);
+  process.exit(1);
+}
+
+// Photos envoyées depuis l'admin (disque persistant), servies sous /api pour
+// passer par le proxy Vercel.
+app.use('/api/uploads', express.static(UPLOAD_DIR, { maxAge: '30d', immutable: true }));
 
 // API routes
 app.use('/api/auth', authRoutes);
@@ -71,9 +87,6 @@ app.get('/api/user', requireAuth, (req, res) => {
 if (isProduction) {
   const clientDist = path.join(__dirname, '../client/dist');
   app.use(express.static(clientDist));
-
-  // Serve uploaded images
-  app.use('/images', express.static(path.join(__dirname, '../client/public/images')));
 
   // SPA fallback
   app.get('*', (_req, res) => {

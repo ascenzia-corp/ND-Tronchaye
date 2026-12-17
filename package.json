@@ -10,7 +10,8 @@
     "dev:server": "tsx watch server/index.ts",
     "build": "cd client && npm install && npm run build",
     "start": "NODE_ENV=production tsx server/index.ts",
-    "seed": "tsx server/db/seed.ts"
+    "seed": "tsx server/db/seed.ts",
+    "hash-password": "tsx server/scripts/hash-password.ts"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",

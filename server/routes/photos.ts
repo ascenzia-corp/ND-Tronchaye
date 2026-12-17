@@ -2,18 +2,10 @@ import { Router } from 'express';
 import multer from 'multer';
 import path from 'path';
 import fs from 'fs';
-import { fileURLToPath } from 'url';
 import { v4 as uuidv4 } from 'uuid';
 import { getDb } from '../db/schema.js';
 import { requireAuth } from '../middleware/auth.js';
-
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const UPLOAD_DIR = path.join(__dirname, '../../client/public/images');
-
-// Ensure upload dir exists
-if (!fs.existsSync(UPLOAD_DIR)) {
-  fs.mkdirSync(UPLOAD_DIR, { recursive: true });
-}
+import { UPLOAD_DIR, UPLOAD_URL_PREFIX } from '../lib/storage.js';
 
 const storage = multer.diskStorage({
   destination: (_req, _file, cb) => cb(null, UPLOAD_DIR),
@@ -55,7 +47,7 @@ router.post('/', requireAuth, upload.single('photo'), (req, res) => {
 
   const alt = req.body.alt || '';
   const caption = req.body.caption || null;
-  const url = `/images/${req.file.filename}`;
+  const url = `${UPLOAD_URL_PREFIX}${req.file.filename}`;
 
   const db = getDb();
   const maxOrder = (db.prepare('SELECT MAX("order") as maxOrder FROM photos').get() as { maxOrder: number | null })
@@ -103,10 +95,13 @@ router.delete('/:id', requireAuth, (req, res) => {
     return;
   }
 
-  // Delete file from disk
-  const filePath = path.join(__dirname, '../../client/public', photo.url);
-  if (fs.existsSync(filePath)) {
-    fs.unlinkSync(filePath);
+  // Supprime le fichier uniquement s'il a été envoyé par l'admin (dossier uploads).
+  // Les photos d'origine (/images/...) font partie du front et ne sont pas touchées.
+  if (photo.url.startsWith(UPLOAD_URL_PREFIX)) {
+    const filePath = path.join(UPLOAD_DIR, path.basename(photo.url));
+    if (fs.existsSync(filePath)) {
+      fs.unlinkSync(filePath);
+    }
   }
 
   db.prepare('DELETE FROM photos WHERE id = ?').run(req.params.id);

@@ -13,7 +13,7 @@ router.post('/login', (req, res) => {
   }
 
   const db = getDb();
-  const user = db.prepare('SELECT * FROM users WHERE email = ?').get(email) as
+  const user = db.prepare('SELECT * FROM users WHERE lower(email) = ?').get(String(email).trim().toLowerCase()) as
     | { id: number; email: string; name: string; passwordHash: string; role: string }
     | undefined;
 

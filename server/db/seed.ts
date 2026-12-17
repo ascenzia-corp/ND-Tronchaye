@@ -85,17 +85,62 @@ export function seed(): void {
     console.log(`Seeded ${seedPhotos.length} photos`);
   }
 
-  const userCount = (db.prepare('SELECT COUNT(*) as count FROM users').get() as { count: number }).count;
-  if (userCount === 0) {
-    const email = process.env.ADMIN_EMAIL || 'admin@nd-tronchaye.fr';
-    const passwordHash = process.env.ADMIN_PASSWORD_HASH || bcrypt.hashSync('admin123', 10);
+  syncAdmin(db);
+}
+
+const DEFAULT_ADMIN_EMAIL = 'admin@nd-tronchaye.fr';
+// Ancien mot de passe par défaut, publié dans le dépôt public : jamais accepté.
+const LEGACY_DEFAULT_PASSWORD = 'admin123';
+
+/**
+ * Le compte admin est piloté par les variables d'environnement :
+ * - ADMIN_PASSWORD_HASH (obligatoire) : hash bcrypt, généré par `npm run hash-password`
+ * - ADMIN_EMAIL (optionnel) : défaut admin@nd-tronchaye.fr
+ * À chaque démarrage, le hash est réappliqué (rotation possible) et tout compte
+ * qui accepte encore l'ancien mot de passe par défaut est supprimé.
+ */
+function syncAdmin(db: ReturnType<typeof getDb>): void {
+  const passwordHash = process.env.ADMIN_PASSWORD_HASH?.trim();
+  const email = (process.env.ADMIN_EMAIL?.trim() || DEFAULT_ADMIN_EMAIL).toLowerCase();
+
+  if (!passwordHash) {
+    throw new Error(
+      'ADMIN_PASSWORD_HASH manquant : démarrage refusé. Générez un hash avec `npm run hash-password` et ajoutez-le aux variables d\'environnement.'
+    );
+  }
+  if (!/^\$2[aby]\$\d{2}\$.{53}$/.test(passwordHash)) {
+    throw new Error('ADMIN_PASSWORD_HASH invalide : ce n\'est pas un hash bcrypt. Utilisez `npm run hash-password`.');
+  }
+  if (bcrypt.compareSync(LEGACY_DEFAULT_PASSWORD, passwordHash)) {
+    throw new Error('ADMIN_PASSWORD_HASH correspond à l\'ancien mot de passe par défaut : choisissez-en un autre.');
+  }
+
+  const users = db.prepare('SELECT id, email, passwordHash FROM users').all() as {
+    id: number;
+    email: string;
+    passwordHash: string;
+  }[];
+  for (const u of users) {
+    if (u.email.toLowerCase() !== email && bcrypt.compareSync(LEGACY_DEFAULT_PASSWORD, u.passwordHash)) {
+      db.prepare('DELETE FROM users WHERE id = ?').run(u.id);
+      console.warn(`[seed] Compte ${u.email} supprimé : il utilisait l'ancien mot de passe par défaut.`);
+    }
+  }
+
+  const existing = users.find((u) => u.email.toLowerCase() === email);
+  if (existing) {
+    if (existing.passwordHash !== passwordHash) {
+      db.prepare('UPDATE users SET passwordHash = ? WHERE id = ?').run(passwordHash, existing.id);
+      console.log(`[seed] Mot de passe admin mis à jour pour ${email}`);
+    }
+  } else {
     db.prepare('INSERT INTO users (email, name, passwordHash, role) VALUES (?, ?, ?, ?)').run(
       email,
       'Administrateur',
       passwordHash,
       'admin'
     );
-    console.log(`Seeded admin user: ${email}`);
+    console.log(`[seed] Compte admin créé : ${email}`);
   }
 }
 

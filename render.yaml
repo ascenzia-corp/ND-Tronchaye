@@ -2,9 +2,18 @@ services:
   - type: web
     name: nd-tronchaye-api
     runtime: node
+    # Offre payante obligatoire : le plan gratuit n'accepte pas de disque et efface
+    # base + photos à chaque redéploiement ou mise en veille.
+    plan: 0.5c-512mb
     buildCommand: npm install
     startCommand: NODE_ENV=production npx tsx server/index.ts
+    disk:
+      name: nd-tronchaye-data
+      mountPath: /var/data
+      sizeGB: 1
     envVars:
+      - key: DATA_DIR
+        value: /var/data
       - key: SESSION_SECRET
         generateValue: true
       - key: FRONTEND_URL
