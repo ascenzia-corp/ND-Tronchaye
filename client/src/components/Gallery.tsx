@@ -2,27 +2,17 @@ import { useState, useEffect, useCallback } from 'react';
 import useEmblaCarousel from 'embla-carousel-react';
 import { ChevronLeft, ChevronRight, Camera, Grid3X3, SlidersHorizontal } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { getPhotos } from '@/lib/api';
+import { photos } from '@/lib/content';
 import { useScrollAnimation } from '@/hooks/useScrollAnimation';
-import PhotoGrid, { PhotoGridSkeleton } from '@/components/PhotoGrid';
+import PhotoGrid from '@/components/PhotoGrid';
 import Lightbox from '@/components/Lightbox';
-import type { Photo } from '@/types';
 
 export default function Gallery() {
-  const [photos, setPhotos] = useState<Photo[]>([]);
-  const [loading, setLoading] = useState(true);
   const [viewMode, setViewMode] = useState<'grid' | 'carousel'>('grid');
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
   const [selectedIndex, setSelectedIndex] = useState(0);
   const [emblaRef, emblaApi] = useEmblaCarousel({ loop: true, align: 'center' });
   const sectionRef = useScrollAnimation();
-
-  useEffect(() => {
-    getPhotos()
-      .then(setPhotos)
-      .catch(console.error)
-      .finally(() => setLoading(false));
-  }, []);
 
   useEffect(() => {
     if (!emblaApi) return;
@@ -72,9 +62,7 @@ export default function Gallery() {
           </div>
         )}
 
-        {loading ? (
-          <PhotoGridSkeleton />
-        ) : photos.length === 0 ? null : viewMode === 'grid' ? (
+        {photos.length === 0 ? null : viewMode === 'grid' ? (
           <PhotoGrid
             photos={photos}
             onPhotoClick={(index) => setLightboxIndex(index)}

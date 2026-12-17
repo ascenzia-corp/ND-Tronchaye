@@ -24,12 +24,6 @@ const Confirmation = lazy(() => import('@/pages/sacrements/Confirmation'));
 const Mariage = lazy(() => import('@/pages/sacrements/Mariage'));
 const Onction = lazy(() => import('@/pages/sacrements/Onction'));
 
-// Admin
-const AdminLogin = lazy(() => import('@/pages/admin/AdminLogin'));
-const AdminDashboard = lazy(() => import('@/pages/admin/AdminDashboard'));
-const AdminEvents = lazy(() => import('@/pages/admin/AdminEvents'));
-const AdminPhotos = lazy(() => import('@/pages/admin/AdminPhotos'));
-const AdminMessages = lazy(() => import('@/pages/admin/AdminMessages'));
 
 function ScrollToTop() {
   const { pathname } = useLocation();
@@ -167,12 +161,6 @@ export default function App() {
             }
           />
 
-          {/* Admin routes (no public header/footer) */}
-          <Route path="/admin/login" element={<AdminLogin />} />
-          <Route path="/admin" element={<AdminDashboard />} />
-          <Route path="/admin/events" element={<AdminEvents />} />
-          <Route path="/admin/photos" element={<AdminPhotos />} />
-          <Route path="/admin/messages" element={<AdminMessages />} />
 
           {/* 404 */}
           <Route
