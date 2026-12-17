@@ -8,9 +8,19 @@ const router = Router();
 router.get('/', (_req, res) => {
   const db = getDb();
   const events = db
-    .prepare('SELECT * FROM events WHERE date >= date("now") ORDER BY date ASC')
+    .prepare("SELECT * FROM events WHERE date >= date('now') ORDER BY date ASC")
     .all()
     .map(mapEvent);
+  res.json(events);
+});
+
+// Admin: list all events (including past)
+router.get('/admin/all', requireAuth, (_req, res) => {
+  const db = getDb();
+  const rows = db
+    .prepare('SELECT * FROM events ORDER BY date ASC')
+    .all() as Record<string, unknown>[];
+  const events = rows.map(mapEvent);
   res.json(events);
 });
 
